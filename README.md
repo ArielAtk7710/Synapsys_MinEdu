@@ -5,7 +5,7 @@ Aplicación web 100% estática (HTML + CSS + JavaScript) compatible con **GitHub
 ## Características
 
 - **Acceso Docente**:
-  - Usuario: `docente` / Contraseña: `docente123` (el usuario `admin` está deshabilitado).
+  - Usuario: `docente` / Contraseña: `docente123`.
   - La sesión se cierra automáticamente al cerrar la pestaña del navegador.
 - **Carga de Excel por Pestañas y Registro Manual**:
   - Cada pestaña (hoja) del archivo `.xlsx` o `.xls` se convierte automáticamente en una pestaña de curso dentro de la interfaz web.
