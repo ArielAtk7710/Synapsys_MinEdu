@@ -31,6 +31,23 @@ npx serve -l 5173
 
 Luego abre `http://127.0.0.1:5173` en Chrome.
 
+## Instalación del Plugin Chrome (`Plugin MINEDU`)
+
+1. Ubica o descarga la carpeta `Plugin MINEDU` en tu computadora.
+2. Abre Google Chrome y entra a `chrome://extensions/` *(desde SynapSys puedes usar el botón de herramienta en la barra superior para copiar este enlace)*.
+3. Activa el interruptor **Modo de desarrollador** en la esquina superior derecha.
+4. Haz clic en **Cargar descomprimida** (*Load unpacked*) y selecciona la carpeta `Plugin MINEDU`.
+5. Verifica que la extensión **SynapSys → SIGED MINEDU Bridge** quede habilitada.
+
+## Cómo usar el Plugin con SIGED
+
+1. Abre **SynapSys MINEDU** en Chrome y verifica en la barra superior que aparezca la insignia **Plugin SynapSys SIDEG Conectado**.
+2. Inicia sesión, sube tu planilla Excel o registra tus cursos/notas manualmente.
+3. Abre el portal **SIGED** (`https://academico.sie.gob.bo/`) en otra ventana o usa el botón **Modo Ventana** para dividir la pantalla (SIGED a la izquierda y SynapSys a la derecha).
+4. En SIGED, ingresa al curso y abre el modal **Calificaciones del Estudiante** del alumno que deseas llenar.
+5. En SynapSys, verifica que esté marcado el trimestre que quieres enviar (1T, 2T o 3T) y presiona **Enviar a SIGED** en la fila del estudiante.
+6. El plugin validará el nombre del estudiante, llenará las notas en los campos editables de SIGED y te mostrará un aviso de confirmación. Revisa los valores y presiona **Guardar Cambios** en SIGED.
+
 ## Licencia y Libre Uso
 
 Este proyecto es de **libre uso** bajo la **Licencia MIT** ([LICENSE](LICENSE)), siempre y cuando se conserve el aviso de derechos de autor y se otorgue el crédito correspondiente al autor principal (**ArielAtk** — [GitHub](https://github.com/ArielAtk7710)).

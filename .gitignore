@@ -1,5 +1,6 @@
-# Carpeta del plugin (excluida temporalmente)
-Plugin MINEDU/
+# Carpeta del plugin (solo se sube vacía con .gitkeep)
+Plugin MINEDU/*
+!Plugin MINEDU/.gitkeep
 
 # Variables de entorno y credenciales sensibles
 .env
