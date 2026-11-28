@@ -813,6 +813,28 @@ async function enterApp(user) {
 
   // Cargar cursos guardados localmente y mostrar fecha del último guardado
   state.courses = await loadCoursesIndexedDB(user.id);
+  const demoSeedKey = `synapsys_minedu_demo_seeded_${user.id}`;
+  if (!isAdmin && state.courses.length === 0 && !localStorage.getItem(demoSeedKey)) {
+    const curriculum = getOfficialCurriculum('SECUNDARIA_3_6');
+    state.courses = [
+      {
+        id: `curso-manual-demo-${Date.now()}`,
+        isManual: true,
+        sheetName: 'TERCERO Secundaria A',
+        planillaTipo: 'TRIMESTRAL',
+        esCualitativa: curriculum.esCualitativa,
+        nivel: 'SECUNDARIA',
+        grado: 'TERCERO',
+        paralelo: 'A',
+        turno: 'MAÑANA',
+        gestion: String(new Date().getFullYear()),
+        areas: curriculum.materias,
+        estudiantes: createSampleStudents(curriculum, 'TRIMESTRAL', 't3')
+      }
+    ];
+    localStorage.setItem(demoSeedKey, '1');
+    await saveCoursesIndexedDB(user.id, state.courses);
+  }
   state.activeCourseIndex = 0;
   updateDbStatusUI();
 
