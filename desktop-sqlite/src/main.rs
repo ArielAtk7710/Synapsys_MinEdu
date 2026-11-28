@@ -323,6 +323,16 @@ fn handle_api(
                 );
                 return;
             };
+            if req.usuario.trim().chars().any(|c| c.is_uppercase())
+                || req.password.chars().any(|c| c.is_uppercase())
+            {
+                write_json(
+                    stream,
+                    "400 Bad Request",
+                    &serde_json::json!({ "ok": false, "message": "El usuario y la contraseña deben estar siempre en minúsculas." }),
+                );
+                return;
+            }
             let conn = db.lock().unwrap();
             let hashed = hash_password(&req.password);
             let rows = conn
@@ -391,6 +401,16 @@ fn handle_api(
                 );
                 return;
             };
+            if req.usuario.trim().chars().any(|c| c.is_uppercase())
+                || req.password.chars().any(|c| c.is_uppercase())
+            {
+                write_json(
+                    stream,
+                    "400 Bad Request",
+                    &serde_json::json!({ "ok": false, "message": "El usuario y la contraseña deben estar siempre en minúsculas." }),
+                );
+                return;
+            }
             let rol = if req.rol == "admin" { "admin" } else { "docente" };
             let id = format!("sqlite-{}", now_iso_millis());
             let hashed = hash_password(&req.password);

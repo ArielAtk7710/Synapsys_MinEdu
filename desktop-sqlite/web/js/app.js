@@ -709,6 +709,20 @@ function bindEvents() {
     });
   });
 
+  // Auto-minúsculas en usuario y contraseña (login y creación de usuarios)
+  ['login-user', 'login-pass', 'new-user-login', 'new-user-pass'].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      el.value = el.value.toLowerCase();
+      if (typeof start === 'number' && typeof end === 'number') {
+        el.setSelectionRange(start, end);
+      }
+    });
+  });
+
   // Editar metadatos del curso activo (sin permitir vacíos)
   ['meta-nivel', 'meta-grado', 'meta-paralelo', 'meta-turno', 'meta-gestion'].forEach((id) => {
     $(id).addEventListener('change', () => {
