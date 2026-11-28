@@ -1,4 +1,4 @@
-// Constantes locales y credenciales iniciales (Modo Local / Demo)
+// Constantes locales y credenciales iniciales (Solo Docente)
 
 export const STORAGE_KEYS = {
   USERS: 'synapsys_minedu_local_users',
@@ -6,15 +6,8 @@ export const STORAGE_KEYS = {
   COURSES: 'synapsys_minedu_courses'
 };
 
-// Usuarios por defecto cuando aún no se ha conectado Supabase
+// Usuario docente por defecto
 export const DEFAULT_LOCAL_USERS = [
-  {
-    id: 'local-admin-1',
-    nombre: 'Administrador General',
-    usuario: 'admin',
-    password: 'admin123',
-    rol: 'admin'
-  },
   {
     id: 'local-docente-1',
     nombre: 'Docente Demo Bolivia',

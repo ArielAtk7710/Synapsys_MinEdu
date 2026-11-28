@@ -1,0 +1,15 @@
+[package]
+name = "synapsys-minedu-sqlite"
+version = "1.0.0"
+edition = "2021"
+description = "SynapSys MINEDU (Bolivia) - Version de escritorio offline con SQLite"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true

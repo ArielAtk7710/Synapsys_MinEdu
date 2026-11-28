@@ -1,5 +1,4 @@
 import { DEFAULT_LOCAL_USERS, STORAGE_KEYS } from './config.js';
-import { supabaseConnection } from './supabase-connection.js';
 
 function ensureLocalUsers() {
   const raw = localStorage.getItem(STORAGE_KEYS.USERS);
@@ -8,60 +7,32 @@ function ensureLocalUsers() {
     return [...DEFAULT_LOCAL_USERS];
   }
   try {
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    const onlyDocentes = Array.isArray(parsed)
+      ? parsed.filter((u) => u.rol !== 'admin' && String(u.usuario || '').toLowerCase() !== 'admin')
+      : [];
+    return onlyDocentes.length > 0 ? onlyDocentes : [...DEFAULT_LOCAL_USERS];
   } catch {
     return [...DEFAULT_LOCAL_USERS];
   }
 }
 
-export function isSupabaseConfigured() {
-  return supabaseConnection.isConfigured();
-}
-
-export function getSupabaseClient() {
-  return supabaseConnection.getClient();
-}
-
 export async function loginUser(identifier, password) {
   const cleanId = identifier.trim();
 
-  // 1. Intentar con Supabase si está configurado y el identificador parece correo
-  if (isSupabaseConfigured() && cleanId.includes('@')) {
-    const sb = getSupabaseClient();
-    const { data, error } = await sb.auth.signInWithPassword({
-      email: cleanId,
-      password
-    });
-
-    if (error) {
-      return { ok: false, message: error.message };
-    }
-
-    const userId = data.user.id;
-    const { data: profile } = await sb
-      .from('profiles')
-      .select('nombre, rol')
-      .eq('id', userId)
-      .single();
-
-    const sessionUser = {
-      id: userId,
-      nombre: profile?.nombre || data.user.email,
-      usuario: data.user.email,
-      rol: profile?.rol || 'docente',
-      mode: 'supabase'
+  if (cleanId.toLowerCase() === 'admin') {
+    return {
+      ok: false,
+      message: 'El acceso de administrador está bloqueado.'
     };
-    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(sessionUser));
-    return { ok: true, user: sessionUser };
   }
 
-  // 2. Modo Local (usuarios guardados en localStorage)
   const users = ensureLocalUsers();
   const found = users.find(
     (u) => u.usuario.toLowerCase() === cleanId.toLowerCase() && u.password === password
   );
 
-  if (!found) {
+  if (!found || found.rol === 'admin') {
     return {
       ok: false,
       message: 'Usuario o contraseña incorrectos.'
@@ -72,74 +43,41 @@ export async function loginUser(identifier, password) {
     id: found.id,
     nombre: found.nombre,
     usuario: found.usuario,
-    rol: found.rol,
+    rol: 'docente',
     mode: 'local'
   };
-  localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(sessionUser));
+  sessionStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(sessionUser));
   return { ok: true, user: sessionUser };
 }
 
 export async function logoutUser() {
-  if (isSupabaseConfigured()) {
-    const sb = getSupabaseClient();
-    await sb?.auth.signOut().catch(() => {});
-  }
+  sessionStorage.removeItem(STORAGE_KEYS.SESSION);
   localStorage.removeItem(STORAGE_KEYS.SESSION);
 }
 
 export function getCurrentSession() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEYS.SESSION) || 'null');
+    localStorage.removeItem(STORAGE_KEYS.SESSION);
+    const session = JSON.parse(sessionStorage.getItem(STORAGE_KEYS.SESSION) || 'null');
+    if (session && session.rol === 'admin') {
+      sessionStorage.removeItem(STORAGE_KEYS.SESSION);
+      return null;
+    }
+    return session;
   } catch {
     return null;
   }
 }
 
-// ==================== GESTIÓN DE USUARIOS (ADMIN) ====================
-
 export async function listUsers() {
-  if (isSupabaseConfigured()) {
-    const sb = getSupabaseClient();
-    const { data, error } = await sb
-      .from('profiles')
-      .select('id, nombre, email, rol')
-      .order('nombre');
-    if (!error && Array.isArray(data)) {
-      return data.map((u) => ({
-        id: u.id,
-        nombre: u.nombre,
-        usuario: u.email,
-        rol: u.rol
-      }));
-    }
-  }
   return ensureLocalUsers();
 }
 
-export async function createUser({ nombre, usuario, password, rol }) {
-  if (isSupabaseConfigured() && usuario.includes('@')) {
-    const sb = getSupabaseClient();
-    const { data, error } = await sb.auth.signUp({
-      email: usuario,
-      password,
-      options: {
-        data: { nombre, rol }
-      }
-    });
-    if (error) return { ok: false, message: error.message };
-
-    if (data.user) {
-      await sb.from('profiles').upsert({
-        id: data.user.id,
-        nombre,
-        email: usuario,
-        rol
-      });
-    }
-    return { ok: true };
-  }
-
+export async function createUser({ nombre, usuario, password }) {
   const users = ensureLocalUsers();
+  if (usuario.toLowerCase() === 'admin') {
+    return { ok: false, message: 'El usuario admin está bloqueado.' };
+  }
   if (users.some((u) => u.usuario.toLowerCase() === usuario.toLowerCase())) {
     return { ok: false, message: 'Ese usuario ya existe.' };
   }
@@ -148,7 +86,7 @@ export async function createUser({ nombre, usuario, password, rol }) {
     nombre,
     usuario,
     password,
-    rol
+    rol: 'docente'
   });
   localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
   return { ok: true };
@@ -158,49 +96,4 @@ export async function deleteUser(userId) {
   const users = ensureLocalUsers().filter((u) => u.id !== userId);
   localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
   return { ok: true };
-}
-
-// ==================== CURSOS Y NOTAS ====================
-
-export function saveCoursesLocal(userId, courses) {
-  localStorage.setItem(`${STORAGE_KEYS.COURSES}_${userId}`, JSON.stringify(courses));
-}
-
-export function loadCoursesLocal(userId) {
-  try {
-    return JSON.parse(localStorage.getItem(`${STORAGE_KEYS.COURSES}_${userId}`) || '[]');
-  } catch {
-    return [];
-  }
-}
-
-export async function saveCoursesToSupabase(userId, courses) {
-  saveCoursesLocal(userId, courses);
-  if (!isSupabaseConfigured()) {
-    return { ok: false, message: 'Supabase no está configurado aún. Guardado localmente.' };
-  }
-
-  const sb = getSupabaseClient();
-  const payload = courses.map((c) => ({
-    docente_id: userId,
-    nombre_curso: c.sheetName,
-    nivel: c.nivel,
-    grado: c.grado,
-    paralelo: c.paralelo,
-    turno: c.turno,
-    gestion: c.gestion,
-    datos_json: {
-      areas: c.areas,
-      estudiantes: c.estudiantes
-    }
-  }));
-
-  const { error } = await sb.from('cursos_notas').upsert(payload, {
-    onConflict: 'docente_id,nombre_curso'
-  });
-
-  if (error) {
-    return { ok: false, message: `Error al guardar en Supabase: ${error.message}` };
-  }
-  return { ok: true, message: `${courses.length} curso(s) guardados en Supabase.` };
 }

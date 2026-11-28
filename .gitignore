@@ -21,6 +21,12 @@ Respaldo_*.json
 node_modules/
 dist/
 build/
+desktop-sqlite/target/
+
+# Bases de datos locales SQLite
+*.db
+*.sqlite
+*.sqlite3
 
 # Logs, caché y archivos del sistema / editor
 *.log
