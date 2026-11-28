@@ -30,3 +30,8 @@ npx serve -l 5173
 ```
 
 Luego abre `http://127.0.0.1:5173` en Chrome.
+
+## Licencia y Libre Uso
+
+Este proyecto es de **libre uso** bajo la **Licencia MIT** ([LICENSE](LICENSE)), siempre y cuando se conserve el aviso de derechos de autor y se otorgue el crédito correspondiente al autor principal (**ArielAtk** — [GitHub](https://github.com/ArielAtk7710)).
+
