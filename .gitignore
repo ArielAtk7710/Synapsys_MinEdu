@@ -1,0 +1,31 @@
+# Carpeta del plugin (excluida temporalmente)
+Plugin MINEDU/
+
+# Variables de entorno y credenciales sensibles
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+
+# Planillas y respaldos locales con datos de estudiantes/notas
+*.xlsx
+*.xls
+*.csv
+Respaldo_*.json
+
+# Dependencias y builds
+node_modules/
+dist/
+build/
+
+# Logs, caché y archivos del sistema / editor
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

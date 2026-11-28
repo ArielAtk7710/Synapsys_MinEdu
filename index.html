@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SynapSys MINEDU — Carga de Notas SIGED Bolivia</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="alternate icon" href="favicon.ico" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem('synapsys_minedu_theme');
+        if (!theme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          theme = 'dark';
+        }
+        document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
+        if (localStorage.getItem('synapsys_minedu_session')) {
+          document.documentElement.classList.add('has-session');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <!-- SheetJS con soporte de estilos/colores y JSZip para colorear pestañas de Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <!-- ==================== PANTALLA DE LOGIN ==================== -->
+  <section id="login-view" class="login-wrapper">
+    <button
+      type="button"
+      id="btn-theme-login"
+      class="theme-toggle-btn theme-toggle-floating"
+      title="Cambiar a modo oscuro / claro"
+      aria-label="Cambiar tema"
+    ></button>
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="assets/synapsys-isotipo.svg" alt="SynapSys" class="brand-logo-img" />
+        <div>
+          <h1>SynapSys MINEDU</h1>
+          <p>Sistema de Gestión y Envío de Notas al SIGED (Bolivia)</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="login-form">
+        <div class="form-group">
+          <label for="login-user">Usuario o Correo Electrónico</label>
+          <input
+            type="text"
+            id="login-user"
+            placeholder="Ej. docente@ue.edu.bo"
+            required
+            autocomplete="username"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="login-pass">Contraseña</label>
+          <input
+            type="password"
+            id="login-pass"
+            placeholder="Ingresa tu contraseña"
+            required
+            autocomplete="current-password"
+          />
+        </div>
+
+        <div id="login-error" class="alert alert-danger hidden"></div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="btn-login">
+          Iniciar Sesión
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== APLICACIÓN PRINCIPAL ==================== -->
+  <div id="app-view" class="app-shell hidden">
+    <div class="header-sticky-wrap">
+      <!-- Barra Superior -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <img src="assets/synapsys-isotipo.svg" alt="SynapSys" class="brand-logo-img sm" />
+          <div class="topbar-brand-stack">
+            <span class="topbar-title">SynapSys MINEDU</span>
+            <span class="topbar-subtitle">Inicial · Primaria · Secundaria</span>
+          </div>
+        </div>
+
+        <div class="topbar-status">
+          <div class="status-row">
+            <span id="ext-status-badge" class="badge badge-neutral" title="Estado del plugin Chrome SynapSys SIDEG">
+              Plugin SynapSys SIDEG: Verificando...
+            </span>
+            <button
+              type="button"
+              id="btn-reload-browser"
+              class="icon-action-btn"
+              title="Recargar navegador"
+              aria-label="Recargar navegador"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="btn-open-extensions"
+              class="icon-action-btn"
+              title="Copiar enlace chrome://extensions/ para activar el Modo Desarrollador"
+              aria-label="Abrir extensiones de Chrome"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="btn-open-siged"
+              class="icon-action-btn icon-action-labeled"
+              title="Abrir SIGED en una ventana separada"
+              aria-label="Abrir SIGED en ventana separada"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                <polyline points="15 3 21 3 21 9" />
+                <line x1="10" y1="14" x2="21" y2="3" />
+              </svg>
+              <span>Abrir SIGED</span>
+            </button>
+            <button
+              type="button"
+              id="btn-split-screen"
+              class="icon-action-btn icon-action-labeled"
+              title="Modo Ventana: SIGED a la izquierda (50%) y SynapSys a la derecha (50%)"
+              aria-label="Modo Ventana dividida"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" />
+                <line x1="12" y1="3" x2="12" y2="21" />
+              </svg>
+              <span>Modo Ventana</span>
+            </button>
+            <button
+              type="button"
+              id="btn-split-info"
+              class="info-circle-btn xs"
+              title="¿Cómo funciona el Modo Ventana?"
+              aria-label="¿Cómo funciona el Modo Ventana?"
+            >
+              i
+            </button>
+          </div>
+          <div class="db-status-row">
+            <span id="db-status-badge" class="badge badge-neutral" title="Tus cursos y notas se guardan de forma local en tu navegador">
+              Guardado: Local
+            </span>
+            <button
+              type="button"
+              id="btn-manual-save"
+              class="icon-action-btn"
+              title="Guardar cambios manualmente ahora"
+              aria-label="Guardar cambios manualmente"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                <polyline points="7 3 7 8 15 8"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="topbar-user">
+          <div class="user-session-stack">
+            <div class="user-session-meta">
+              <span id="user-name-label" class="user-name">Usuario</span>
+              <span id="user-role-badge" class="badge badge-primary">Rol</span>
+            </div>
+            <div class="user-session-actions">
+              <button
+                type="button"
+                id="btn-about"
+                class="theme-toggle-btn"
+                title="Acerca de SynapSys_MinEdu"
+                aria-label="Acerca de SynapSys_MinEdu"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="16" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12.01" y2="8" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                id="btn-theme-topbar"
+                class="theme-toggle-btn"
+                title="Cambiar a modo oscuro / claro"
+                aria-label="Cambiar tema"
+              ></button>
+              <button id="btn-logout" class="btn btn-danger-outline btn-sm">Cerrar Sesión</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Barra de Menú Estática debajo del Header -->
+      <nav id="subnav-bar" class="subnav-bar hidden" aria-label="Menú principal">
+        <div class="subnav-inner">
+          <button id="btn-nav-admin" class="subnav-link hidden">
+            Panel Administración
+          </button>
+          <button id="btn-nav-grades" class="subnav-link hidden">
+            Mis Cursos y Notas
+          </button>
+        </div>
+      </nav>
+    </div>
+
+    <!-- ==================== VISTA DOCENTE (CURSOS Y NOTAS) ==================== -->
+    <main id="docente-panel" class="main-content">
+      <!-- Barra de Carga (Manual / Excel) y Acciones -->
+      <section class="card upload-bar-wrapper">
+        <div class="upload-mode-tabs" role="tablist" aria-label="Modo de carga de cursos">
+          <button type="button" class="upload-mode-tab" data-upload-mode="manual" role="tab" aria-selected="false">
+            Subir Manualmente
+          </button>
+          <button type="button" class="upload-mode-tab active" data-upload-mode="excel" role="tab" aria-selected="true">
+            Importar desde Excel
+          </button>
+        </div>
+
+        <div id="upload-pane-manual" class="upload-bar hidden">
+          <div class="upload-info">
+            <h2>Registro Manual de Cursos y Notas</h2>
+            <p>
+              Crea tus cursos por <strong>Nivel y Grado</strong> (Inicial, Primaria o Secundaria), agrega estudiantes y registra sus calificaciones directamente.
+            </p>
+          </div>
+          <div class="upload-actions">
+            <button type="button" id="btn-new-course" class="btn btn-success">
+              + Nuevo Curso
+            </button>
+          </div>
+        </div>
+
+        <div id="upload-pane-excel" class="upload-bar">
+          <div class="upload-info">
+            <h2>Importar Registro de Notas (Excel)</h2>
+            <p>
+              Sube tu archivo <code>.xlsx</code> o <code>.xls</code>. Cada
+              <strong>pestaña del Excel</strong> se mostrará automáticamente como una pestaña de curso.
+            </p>
+          </div>
+          <div class="upload-actions">
+            <label for="excel-file-input" class="btn btn-primary">
+              Subir Archivo Excel
+            </label>
+            <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" hidden />
+            <select id="template-level-select" class="template-select" title="Nivel para descargar plantilla">
+              <option value="INICIAL">Inicial 1ra y 2da Sección (Cualitativa)</option>
+              <option value="PRIMARIA">Primaria 1ro-6to (9 materias)</option>
+              <option value="SECUNDARIA_1_2">Secundaria 1ro-2do (11 materias)</option>
+              <option value="SECUNDARIA_3_6" selected>Secundaria 3ro-6to (12 materias)</option>
+            </select>
+            <button id="btn-download-trimester" class="btn btn-teal">
+              Calificación Trimestral
+            </button>
+            <button id="btn-download-final" class="btn btn-amber">
+              Plantilla Final (T1, T2 y T3)
+            </button>
+          </div>
+          <details class="level-guide-details" style="width: 100%;">
+            <summary>Guía rápida: ¿Qué plantilla descargar según el número de materias? (4, 9, 11 o 12)</summary>
+          <div class="table-responsive" style="margin-top: 10px;">
+            <table class="grades-table compact guide-table">
+              <thead>
+                <tr>
+                  <th>Nivel / Cursos</th>
+                  <th>Cantidad</th>
+                  <th>Tipo de Calificación</th>
+                  <th>Particularidad</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Inicial (1ra y 2da Sec.)</strong></td>
+                  <td><strong>1</strong> valoración</td>
+                  <td><span class="badge badge-primary">Cualitativa</span> (200 a 300 caracteres máx.)</td>
+                  <td>Valoración cualitativa unificada por trimestre</td>
+                </tr>
+                <tr>
+                  <td><strong>Primaria (1ro a 6to)</strong></td>
+                  <td><strong>9</strong> materias</td>
+                  <td><span class="badge badge-success">Cuantitativa</span> (0 a 100 pts · mín. 51)</td>
+                  <td>Exactamente las mismas en los 6 grados</td>
+                </tr>
+                <tr>
+                  <td><strong>Secundaria (1ro y 2do)</strong></td>
+                  <td><strong>11</strong> materias</td>
+                  <td><span class="badge badge-success">Cuantitativa</span> (0 a 100 pts · mín. 51)</td>
+                  <td>Incluye <em>Técnica Tecnológica General</em> (sin Física/Química)</td>
+                </tr>
+                <tr>
+                  <td><strong>Secundaria (3ro a 6to)</strong></td>
+                  <td><strong>12</strong> materias</td>
+                  <td><span class="badge badge-success">Cuantitativa</span> (0 a 100 pts · mín. 51)</td>
+                  <td>Incluye <em>Física y Química</em> (sin Técnica Tecnológica)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          </details>
+        </div>
+
+        <div class="upload-shared-actions">
+          <button id="btn-export-excel" class="btn btn-success hidden" title="Descargar tus cursos actuales a Excel en el formato oficial de la plantilla">
+            Exportar Excel
+          </button>
+          <button id="btn-backup-menu" class="btn btn-rose hidden" title="Elegir formato de respaldo (CSV o JSON)">
+            Respaldo (CSV / JSON)
+          </button>
+          <label for="restore-backup-input" class="btn btn-purple" title="Restaurar cursos desde un archivo CSV o JSON">
+            Restaurar Respaldo
+          </label>
+          <input type="file" id="restore-backup-input" accept=".csv,.json" hidden />
+          <button id="btn-clear-excel" class="btn btn-danger-outline hidden">
+            Limpiar
+          </button>
+          <button id="btn-save-cloud" class="btn btn-success hidden">
+            Guardar en Supabase
+          </button>
+        </div>
+
+        <details class="level-guide-details">
+          <summary>Preguntas frecuentes e instrucciones de uso</summary>
+          <div class="faq-list" style="margin-top: 10px;">
+            <details class="faq-item">
+              <summary>¿Cómo usar el sistema paso a paso?</summary>
+              <ol class="guide-steps-list" style="margin-top: 6px;">
+                <li><strong>Subir Excel o Crear Manualmente:</strong> Descarga <em>Calificación Trimestral</em> o <em>Plantilla Final (T1, T2 y T3)</em> según el nivel y súbela, o usa <strong>+ Nuevo Curso</strong> y <strong>+ Agregar Estudiante</strong>.</li>
+                <li><strong>Editar y Validar:</strong> Haz clic en <strong>Ver / Editar</strong> para revisar o corregir notas antes de subirlas al SIGED.</li>
+                <li><strong>Enviar a SIGED:</strong> Abre la boleta del estudiante en <strong>SIGED</strong> y presiona <strong>Enviar a SIGED</strong>.</li>
+                <li><strong>Respaldar tus datos:</strong> Usa <strong>Exportar Excel</strong> o <strong>Respaldo (CSV / JSON)</strong> para guardar una copia portátil.</li>
+              </ol>
+              </details>
+            <details class="faq-item">
+              <summary>¿Necesito base de datos externa o internet para trabajar?</summary>
+              <p>No necesitas base de datos externa: tus cursos y notas se guardan automáticamente de forma local en tu navegador, y puedes descargar respaldos en <strong>CSV</strong> o <strong>JSON</strong> para abrirlos en otra computadora. Solo necesitarás conexión a internet al momento de ingresar al <strong>SIGED</strong> y enviar las notas.</p>
+              </details>
+            <details class="faq-item">
+              <summary>¿Qué diferencia hay entre Calificación Trimestral y Plantilla Final (T1, T2 y T3)?</summary>
+              <p><strong>Calificación Trimestral</strong> trabaja con un solo trimestre a la vez (los demás quedan bloqueados). <strong>Plantilla Final (T1, T2 y T3)</strong> muestra los 3 trimestres y calcula el promedio anual.</p>
+              </details>
+            <details class="faq-item">
+              <summary>¿Cómo funciona la evaluación en el nivel Inicial?</summary>
+              <p>En Inicial la calificación es <strong>cualitativa</strong>: un texto por trimestre en <strong>MAYÚSCULAS</strong> de entre <strong>200 y 300 caracteres</strong>. Tanto el Excel como la web validan el rango y convierten a mayúsculas automáticamente.</p>
+              </details>
+            <details class="faq-item">
+              <summary>¿Es obligatorio llenar el CI del estudiante?</summary>
+              <p>No. El campo <strong>CI (Cédula de Identidad)</strong> es completamente <strong>opcional</strong> tanto en las plantillas Excel como al agregar estudiantes manualmente; puedes dejarlo vacío sin ningún problema ni validación.</p>
+              </details>
+            <details class="faq-item">
+              <summary>¿Por qué es importante mantener los nombres oficiales de las materias?</summary>
+              <p>El <strong>Plugin SynapSys SIDEG</strong> busca cada materia en el modal del SIGED por su nombre oficial (según tus libretas de 4, 9, 11 o 12 áreas) para copiar cada nota en la fila correcta.</p>
+              </details>
+            <details class="faq-item">
+              <summary>¿Qué hago si el Plugin SynapSys SIDEG sale "Desconectado"?</summary>
+              <p>Haz clic en el icono de herramienta (junto al botón recargar) para copiar <code>chrome://extensions/</code>, activa el <strong>Modo de desarrollador</strong>, carga la carpeta <code>Plugin MINEDU</code> y recarga tanto SIGED como esta página.</p>
+              </details>
+          </div>
+        </details>
+      </section>
+
+      <!-- Estado vacío cuando aún no hay cursos -->
+      <section id="empty-courses-state" class="card empty-state">
+        <div class="empty-icon">📊</div>
+        <h3>Aún no has cargado ningún archivo Excel</h3>
+        <p>
+          Haz clic en <strong>"Subir Archivo Excel"</strong> o descarga nuestra
+          <strong>Plantilla Excel</strong> con pestañas de Inicial, Primaria y Secundaria para probar.
+        </p>
+      </section>
+
+      <!-- Contenedor de Pestañas por Curso -->
+      <section id="courses-workspace" class="hidden">
+        <!-- Pestañas de Cursos -->
+        <div class="tabs-header" id="course-tabs-bar" role="tablist"></div>
+
+        <!-- Configuración del Curso Activo + Trimestres -->
+        <div class="card course-meta-card">
+          <div class="meta-grid">
+            <div class="form-group">
+              <label for="meta-nivel">Nivel Educativo</label>
+              <select id="meta-nivel">
+                <option value="INICIAL">INICIAL</option>
+                <option value="PRIMARIA">PRIMARIA</option>
+                <option value="SECUNDARIA">SECUNDARIA</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="meta-grado">Grado / Año</label>
+              <input type="text" id="meta-grado" placeholder="Ej. PRIMERO, CUARTO, SEXTO" />
+            </div>
+            <div class="form-group">
+              <label for="meta-paralelo">Paralelo</label>
+              <input type="text" id="meta-paralelo" placeholder="Ej. A, B, C" />
+            </div>
+            <div class="form-group">
+              <label for="meta-turno">Turno</label>
+              <select id="meta-turno">
+                <option value="MAÑANA">MAÑANA</option>
+                <option value="TARDE">TARDE</option>
+                <option value="NOCHE">NOCHE</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="meta-gestion">Gestión</label>
+              <input type="text" id="meta-gestion" value="2026" />
+            </div>
+          </div>
+
+          <div class="trimesters-bar">
+            <span class="trimesters-label">Trimestres a enviar a SIGED:</span>
+            <label class="check-pill">
+              <input type="checkbox" id="chk-t1" /> 1er Trimestre
+            </label>
+            <label class="check-pill">
+              <input type="checkbox" id="chk-t2" /> 2do Trimestre
+            </label>
+            <label class="check-pill">
+              <input type="checkbox" id="chk-t3" checked /> 3er Trimestre
+            </label>
+
+            <div class="spacer"></div>
+
+            <div class="search-box">
+              <input
+                type="text"
+                id="student-search"
+                placeholder="Buscar estudiante..."
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabla de Estudiantes y Notas del Curso Activo -->
+        <div class="card table-card">
+          <div class="table-header-bar">
+            <div class="table-title-group">
+              <div class="table-title-row">
+                <h3 id="active-course-title">Curso</h3>
+                <span id="course-type-badge" class="badge badge-neutral hidden">Planilla</span>
+              </div>
+              <span id="active-course-stats" class="muted-text">0 estudiantes</span>
+            </div>
+            <div class="bulk-actions">
+              <button type="button" id="btn-add-student" class="btn btn-success btn-sm">
+                + Agregar Estudiante
+              </button>
+              <button type="button" id="btn-delete-course" class="btn btn-danger-outline btn-sm">
+                Eliminar Curso
+              </button>
+              <span id="siged-feedback" class="siged-feedback"></span>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="grades-table" id="grades-table">
+              <thead id="grades-thead"></thead>
+              <tbody id="grades-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== VISTA ADMIN ==================== -->
+    <main id="admin-panel" class="main-content hidden">
+      <div class="admin-single">
+        <!-- Gestión de Usuarios (Admin y Docentes) -->
+        <section class="card">
+          <h2>Gestión de Usuarios (Admin / Docentes)</h2>
+          <form id="create-user-form" class="inline-user-form">
+            <input type="text" id="new-user-name" placeholder="Nombre completo" required />
+            <input type="text" id="new-user-login" placeholder="Usuario o correo" required />
+            <input type="password" id="new-user-pass" placeholder="Contraseña" required />
+            <select id="new-user-role">
+              <option value="docente">Docente</option>
+              <option value="admin">Admin</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Crear Usuario</button>
+          </form>
+
+          <div class="table-responsive" style="margin-top: 16px;">
+            <table class="grades-table">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Usuario / Correo</th>
+                  <th>Rol</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="admin-users-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal de Detalle de Notas de un Estudiante -->
+  <div id="student-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-student-name">Estudiante</h3>
+          <span id="modal-student-rude" class="muted-text">RUDE: —</span>
+        </div>
+        <button id="btn-close-modal" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div class="modal-body">
+        <table class="grades-table compact">
+          <thead id="modal-grades-thead">
+            <tr>
+              <th>Nro</th>
+              <th>Área / Materia</th>
+              <th>1er Trim</th>
+              <th>2do Trim</th>
+              <th>3er Trim</th>
+              <th>Promedio</th>
+            </tr>
+          </thead>
+          <tbody id="modal-grades-tbody"></tbody>
+        </table>
+      </div>
+      <div class="modal-footer modal-footer-between">
+        <button id="btn-modal-clear" type="button" class="btn btn-danger-outline btn-sm">Limpiar</button>
+        <div class="modal-footer-right">
+          <button id="btn-modal-cancel" class="btn btn-outline">Cancelar</button>
+          <button id="btn-modal-save" class="btn btn-success">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Selección de Tipo de Planilla al subir Excel -->
+  <div id="upload-type-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <div>
+          <h3>Tipo de Planilla Excel</h3>
+          <span id="upload-file-name" class="muted-text">Archivo seleccionado</span>
+        </div>
+        <button id="btn-cancel-upload-x" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-bottom: 12px;">1. Tipo de planilla detectado automáticamente:</p>
+        <div class="upload-type-options">
+          <button type="button" id="btn-choose-trimestral" class="type-choice-btn active" disabled>
+            <strong>Calificación Trimestral</strong>
+            <span>Una sola nota por cada materia (ej. solo 3er Trimestre)</span>
+          </button>
+          <button type="button" id="btn-choose-final" class="type-choice-btn" disabled>
+            <strong>Plantilla Final (T1, T2 y T3)</strong>
+            <span>Notas de T1, T2, T3 y Nota Final por cada materia</span>
+          </button>
+        </div>
+
+        <div id="upload-trim-single" class="upload-trim-box">
+          <p class="upload-trim-title">2. ¿A qué trimestre corresponde esta planilla?</p>
+          <div class="upload-trim-pills">
+            <label class="check-pill"><input type="radio" name="upload-single-trim" value="t1" /> 1er Trimestre</label>
+            <label class="check-pill"><input type="radio" name="upload-single-trim" value="t2" /> 2do Trimestre</label>
+            <label class="check-pill"><input type="radio" name="upload-single-trim" value="t3" checked /> 3er Trimestre</label>
+          </div>
+        </div>
+
+        <div id="upload-trim-multi" class="upload-trim-box hidden">
+          <p class="upload-trim-title">2. ¿Qué trimestres se subirán al SIGED?</p>
+          <div class="upload-trim-pills">
+            <label class="check-pill"><input type="checkbox" id="up-chk-t1" checked /> 1er Trimestre</label>
+            <label class="check-pill"><input type="checkbox" id="up-chk-t2" checked /> 2do Trimestre</label>
+            <label class="check-pill"><input type="checkbox" id="up-chk-t3" checked /> 3er Trimestre</label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-upload" class="btn btn-outline btn-sm">Cancelar</button>
+        <button id="btn-confirm-upload" class="btn btn-primary btn-sm">Cargar Excel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Información de Modo Ventana -->
+  <div id="split-info-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <div class="about-header-brand">
+          <span class="info-circle-btn sm" aria-hidden="true">i</span>
+          <h3>¿Cómo funciona el Modo Ventana?</h3>
+        </div>
+        <button id="btn-close-split-info-x" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div class="modal-body about-body">
+        <p>
+          El botón <strong>Modo Ventana</strong> detecta automáticamente la resolución de tu monitor y divide la pantalla en dos partes iguales:
+        </p>
+        <div class="about-creator-box">
+          <ol class="guide-steps-list">
+            <li><strong>Mitad izquierda (50%):</strong> abre el portal <strong>SIGED</strong> (<code>academico.sie.gob.bo</code>).</li>
+            <li><strong>Mitad derecha (50%):</strong> abre o ajusta <strong>SynapSys_MinEdu</strong> para que puedas ver y enviar notas lado a lado.</li>
+            <li><strong>Primera vez en Chrome:</strong> si el navegador bloquea la segunda ventana, haz clic en el icono de <em>"Ventana emergente bloqueada"</em> en la barra de direcciones, elige <strong>"Permitir siempre"</strong> y vuelve a presionar <strong>Modo Ventana</strong>.</li>
+          </ol>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-close-split-info" class="btn btn-primary btn-sm">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Elegir Formato de Respaldo (CSV o JSON) -->
+  <div id="backup-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3>Descargar Respaldo</h3>
+        <button id="btn-close-backup-x" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-bottom: 12px;">Elige en qué formato deseas guardar tu respaldo portátil:</p>
+        <div class="upload-type-options">
+          <button type="button" id="btn-do-backup-csv" class="type-choice-btn">
+            <strong>Respaldo en CSV (.csv)</strong>
+            <span>Compatible con Excel y hojas de cálculo</span>
+          </button>
+          <button type="button" id="btn-do-backup-json" class="type-choice-btn">
+            <strong>Respaldo en JSON (.json)</strong>
+            <span>Copia técnica exacta de todos tus cursos y estados</span>
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-backup" class="btn btn-outline btn-sm">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Crear Nuevo Curso Manualmente -->
+  <div id="new-course-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3>Crear Nuevo Curso</h3>
+        <button id="btn-close-new-course-x" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <form id="new-course-form">
+        <div class="modal-body stack-form" style="margin-top: 0;">
+          <div class="form-group">
+            <label for="nc-curriculum">Nivel Educativo</label>
+            <select id="nc-curriculum">
+              <option value="INICIAL">Inicial</option>
+              <option value="PRIMARIA">Primaria</option>
+              <option value="SECUNDARIA" selected>Secundaria</option>
+            </select>
+            <span id="nc-auto-info" class="badge badge-primary" style="align-self: flex-start; margin-top: 4px;">
+              12 materias oficiales (Cuantitativa)
+            </span>
+          </div>
+          <div class="meta-grid" style="margin-bottom: 0;">
+            <div class="form-group">
+              <label for="nc-grado">Grado / Curso</label>
+              <select id="nc-grado" required></select>
+            </div>
+            <div class="form-group">
+              <label for="nc-paralelo">Paralelo</label>
+              <input type="text" id="nc-paralelo" value="A" placeholder="Ej. A, B" required />
+            </div>
+          </div>
+          <div class="meta-grid" style="margin-bottom: 0;">
+            <div class="form-group">
+              <label for="nc-turno">Turno</label>
+              <select id="nc-turno">
+                <option value="MAÑANA">MAÑANA</option>
+                <option value="TARDE">TARDE</option>
+                <option value="NOCHE">NOCHE</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="nc-tipo">Tipo de Planilla</label>
+              <select id="nc-tipo">
+                <option value="TRIMESTRAL">Calificación Trimestral</option>
+                <option value="FINAL">Plantilla Final (T1, T2 y T3)</option>
+              </select>
+            </div>
+          </div>
+          <div id="nc-trimestre-box" class="form-group">
+            <label>Trimestre a registrar</label>
+            <div class="upload-trim-pills">
+              <label class="check-pill"><input type="radio" name="nc-single-trim" value="t1" /> 1er Trimestre</label>
+              <label class="check-pill"><input type="radio" name="nc-single-trim" value="t2" /> 2do Trimestre</label>
+              <label class="check-pill"><input type="radio" name="nc-single-trim" value="t3" checked /> 3er Trimestre</label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btn-cancel-new-course" class="btn btn-outline btn-sm">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-sm">Crear Curso</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Agregar Estudiante Manualmente -->
+  <div id="add-student-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3>Agregar Estudiante</h3>
+        <button id="btn-close-add-student-x" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <form id="add-student-form">
+        <div class="modal-body stack-form" style="margin-top: 0;">
+          <div class="form-group">
+            <label for="as-apellidos">Apellidos</label>
+            <input type="text" id="as-apellidos" placeholder="Ej. MAMANI QUISPE" required />
+          </div>
+          <div class="form-group">
+            <label for="as-nombres">Nombres</label>
+            <input type="text" id="as-nombres" placeholder="Ej. LUCIA VALENTINA" required />
+          </div>
+          <div class="form-group">
+            <label for="as-ci">CI (Opcional)</label>
+            <input type="text" id="as-ci" placeholder="Opcional (ej. 1234567 LP)" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btn-cancel-add-student" class="btn btn-outline btn-sm">Cancelar</button>
+          <button type="submit" class="btn btn-success btn-sm">Agregar y Llenar Notas</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Acerca de (About) -->
+  <div id="about-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <div class="about-header-brand">
+          <img src="assets/synapsys-isotipo.svg" alt="SynapSys" class="brand-logo-img sm" />
+          <div>
+            <h3>SynapSys MinEdu</h3>
+            <span class="badge badge-primary">Versión 1.0.0</span>
+          </div>
+        </div>
+        <button id="btn-close-about-x" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div class="modal-body about-body">
+        <p>
+          <strong>SynapSys MinEdu</strong> es una herramienta web diseñada para facilitar a los docentes de Bolivia
+          (<strong>Inicial, Primaria y Secundaria</strong>) la carga de planillas Excel por curso (Trimestral y Final),
+          su validación y el envío directo de calificaciones al sistema <strong>SIGED</strong> del Ministerio de Educación
+          mediante el <em>Plugin SynapSys SIDEG</em>.
+        </p>
+
+        <div class="about-highlight">
+          <strong>Contribución Gratuita:</strong> Este sistema es un aporte gratuito para apoyar la labor docente y administrativa en Bolivia.
+        </div>
+
+        <div class="about-creator-box">
+          <h4>Datos del Creador</h4>
+          <ul>
+            <li><strong>Autor:</strong> Ariel Ticona K. — <code>Ariel Atk</code></li>
+            <li><strong>Formación:</strong> Lic. en Informática — UMSA</li>
+            <li><strong>Versión del Sistema:</strong> v1.0.0 (Compatible con Plugin SIDEG v1.1.0)</li>
+            <li><strong>Celular:</strong> +591 69856525 (Bolivia)</li>
+          </ul>
+          <a
+            href="https://wa.me/59169856525?text=Hola%20Lic.%20Ariel%2C%20te%20escribo%20desde%20SynapSys_MinEdu"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-whatsapp btn-sm"
+          >
+            Enviar mensaje por WhatsApp
+          </a>
+        </div>
+
+        <p class="about-copyright">
+          © 2026 Ariel-Atk. Todos los derechos reservados.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-close-about" class="btn btn-primary btn-sm">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmación de Cerrar Sesión -->
+  <div id="logout-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3>Cerrar Sesión</h3>
+        <button id="btn-cancel-logout-x" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>¿Estás seguro de que deseas cerrar sesión y salir del sistema?</p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-logout" class="btn btn-outline btn-sm">Cancelar</button>
+        <button id="btn-confirm-logout" class="btn btn-danger btn-sm">Sí, Cerrar Sesión</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Confirmación de Eliminación -->
+  <div id="confirm-delete-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3 id="confirm-delete-title">Confirmar Eliminación</h3>
+        <button id="btn-cancel-delete-x" type="button" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-delete-message">¿Estás seguro de que deseas eliminar este elemento?</p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-delete" type="button" class="btn btn-outline btn-sm">Cancelar</button>
+        <button id="btn-confirm-delete" type="button" class="btn btn-danger btn-sm">Sí, Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js?v=14"></script>
+</body>
+</html>
