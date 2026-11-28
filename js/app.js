@@ -16,13 +16,14 @@ import {
   saveCoursesIndexedDB
 } from './local-db.js';
 import {
+  createSampleStudents,
   detectExcelPlanillaType,
   downloadFinalTemplate,
   downloadTrimesterTemplate,
   exportCoursesToExcel,
   getOfficialCurriculum,
   parseExcelWorkbook
-} from './excel-parser.js?v=14';
+} from './excel-parser.js?v=15';
 import { MineduBridge } from './minedu-bridge.js';
 
 // ==================== ESTADO GLOBAL ====================
@@ -86,6 +87,10 @@ function init() {
   updateDbStatusUI();
   bindEvents();
   bridge.ping();
+
+  if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 
   const session = getCurrentSession();
   if (session) {
@@ -557,12 +562,13 @@ function bindEvents() {
     const levelKey = resolveCurriculumKey(nivel, grado);
     const curriculum = getOfficialCurriculum(levelKey);
 
+    let selectedSingleTrim = 't3';
     if (planillaTipo === 'TRIMESTRAL') {
       const checkedRadio = document.querySelector('input[name="nc-single-trim"]:checked');
-      const singleTrim = checkedRadio ? checkedRadio.value : 't3';
-      $('chk-t1').checked = singleTrim === 't1';
-      $('chk-t2').checked = singleTrim === 't2';
-      $('chk-t3').checked = singleTrim === 't3';
+      selectedSingleTrim = checkedRadio ? checkedRadio.value : 't3';
+      $('chk-t1').checked = selectedSingleTrim === 't1';
+      $('chk-t2').checked = selectedSingleTrim === 't2';
+      $('chk-t3').checked = selectedSingleTrim === 't3';
     } else {
       $('chk-t1').checked = true;
       $('chk-t2').checked = true;
@@ -570,6 +576,7 @@ function bindEvents() {
     }
 
     const sheetName = `${grado} ${nivel === 'INICIAL' ? 'Inicial' : nivel === 'PRIMARIA' ? 'Primaria' : 'Secundaria'} ${paralelo}`;
+    const sampleEstudiantes = createSampleStudents(curriculum, planillaTipo, selectedSingleTrim);
 
     state.courses.push({
       id: `curso-manual-${Date.now()}`,
@@ -582,13 +589,13 @@ function bindEvents() {
       turno,
       gestion: String(new Date().getFullYear()),
       areas: curriculum.materias,
-      estudiantes: []
+      estudiantes: sampleEstudiantes
     });
     state.activeCourseIndex = state.courses.length - 1;
     await saveCoursesIndexedDB(state.user.id, state.courses);
     closeNewCourseModal();
     renderCoursesWorkspace();
-    setFeedback(`Curso "${sheetName}" creado manualmente. Ahora puedes agregar estudiantes.`, 'success');
+    setFeedback(`Curso "${sheetName}" creado con 3 estudiantes de ejemplo. Puedes editarlos o agregar más.`, 'success');
   });
 
   // Eliminar Curso Activo
@@ -982,7 +989,7 @@ function renderStudentsTable() {
     const areaHeaders = course.areas
       .map((area, idx) => {
         const colorClass = `th-area-${idx % 8}`;
-        return `<th class="th-colored th-area ${colorClass}" title="${escapeHtml(area)}">${escapeHtml(shortenArea(area, 34))}</th>`;
+        return `<th class="th-colored th-area ${colorClass}" title="${escapeHtml(area)}">${escapeHtml(area)}</th>`;
       })
       .join('');
 
@@ -1318,11 +1325,8 @@ async function saveStudentModalChanges() {
 
   const isTrimestral = course.planillaTipo !== 'FINAL';
   const isCualitativa = Boolean(course.esCualitativa || course.nivel === 'INICIAL');
-  const modalTable = tbody.closest('table');
-  if (modalTable) {
-    modalTable.classList.toggle('qual-single-table', isCualitativa && isTrimestral);
-  }
-  const rows = Array.from($('modal-grades-tbody').querySelectorAll('tr'));
+  const tbody = $('modal-grades-tbody');
+  const rows = Array.from(tbody.querySelectorAll('tr'));
 
   // Validar que ningún campo editable esté vacío ni fuera de rango
   let hasError = false;

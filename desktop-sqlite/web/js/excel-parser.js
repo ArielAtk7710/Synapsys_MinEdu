@@ -9,9 +9,9 @@ const normalize = (str) =>
     .toUpperCase();
 
 const SAMPLE_NAMES = [
-  'AGUIRRE DE LA JAILLE, GIGLIOLA AMIRA',
-  'ALURRALDE CUENCA, CARLOS MANUEL',
-  'ARCE BEJARANO, GENESIS KORAYMA'
+  'MENDOZA QUISPE, LUCIA VALERIA',
+  'ROJAS MAMANI, DIEGO ALEJANDRO',
+  'VARGAS CONDORI, SOFIA CAMILA'
 ];
 
 function getGradeTabColor(tabName) {
@@ -31,6 +31,69 @@ export function getOfficialCurriculum(levelKey) {
     esCualitativa: Boolean(cfg.esCualitativa),
     materias: [...cfg.materias]
   };
+}
+
+/**
+ * Genera los 3 estudiantes de ejemplo (con notas de muestra) para cursos creados manualmente.
+ */
+export function createSampleStudents(curriculum, planillaTipo = 'TRIMESTRAL', activeTrim = 't3') {
+  const isFinal = planillaTipo === 'FINAL';
+  const isCualitativa = Boolean(curriculum?.esCualitativa);
+  const materias = curriculum?.materias || [];
+
+  return SAMPLE_NAMES.map((nombre, sIdx) => {
+    const notas = materias.map((area, mIdx) => {
+      if (isCualitativa) {
+        if (isFinal) {
+          return {
+            area,
+            t1: INICIAL_TEXTOS_DEMO.t1[sIdx % INICIAL_TEXTOS_DEMO.t1.length],
+            t2: INICIAL_TEXTOS_DEMO.t2[sIdx % INICIAL_TEXTOS_DEMO.t2.length],
+            t3: INICIAL_TEXTOS_DEMO.t3[sIdx % INICIAL_TEXTOS_DEMO.t3.length],
+            promedio: ''
+          };
+        }
+        const textos = INICIAL_TEXTOS_DEMO[activeTrim] || INICIAL_TEXTOS_DEMO.t3;
+        return {
+          area,
+          t1: activeTrim === 't1' ? textos[sIdx % textos.length] : '',
+          t2: activeTrim === 't2' ? textos[sIdx % textos.length] : '',
+          t3: activeTrim === 't3' ? textos[sIdx % textos.length] : '',
+          promedio: ''
+        };
+      }
+
+      const base = 75 + ((sIdx * 4) % 20);
+      const val1 = Math.min(100, base + ((mIdx * 3) % 15));
+      if (isFinal) {
+        const val2 = Math.min(100, val1 + 2);
+        const val3 = Math.min(100, val1 - 1);
+        return {
+          area,
+          t1: val1,
+          t2: val2,
+          t3: val3,
+          promedio: Math.round((val1 + val2 + val3) / 3)
+        };
+      }
+      return {
+        area,
+        t1: activeTrim === 't1' ? val1 : '',
+        t2: activeTrim === 't2' ? val1 : '',
+        t3: activeTrim === 't3' ? val1 : '',
+        promedio: val1
+      };
+    });
+
+    return {
+      codigoRude: `MAN-${Date.now()}-${sIdx + 1}`,
+      ci: '',
+      nombreCompleto: nombre,
+      estadoMatricula: 'EFECTIVO',
+      notas,
+      sigedStatus: null
+    };
+  });
 }
 
 /**
