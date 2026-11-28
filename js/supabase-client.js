@@ -8,10 +8,14 @@ function ensureLocalUsers() {
   }
   try {
     const parsed = JSON.parse(raw);
-    const onlyDocentes = Array.isArray(parsed)
-      ? parsed.filter((u) => u.rol !== 'admin' && String(u.usuario || '').toLowerCase() !== 'admin')
-      : [];
-    return onlyDocentes.length > 0 ? onlyDocentes : [...DEFAULT_LOCAL_USERS];
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      return [...DEFAULT_LOCAL_USERS];
+    }
+    if (!parsed.some((u) => String(u.usuario || '').toLowerCase() === 'admin')) {
+      parsed.unshift(DEFAULT_LOCAL_USERS[0]);
+      localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(parsed));
+    }
+    return parsed;
   } catch {
     return [...DEFAULT_LOCAL_USERS];
   }
@@ -20,19 +24,12 @@ function ensureLocalUsers() {
 export async function loginUser(identifier, password) {
   const cleanId = identifier.trim();
 
-  if (cleanId.toLowerCase() === 'admin') {
-    return {
-      ok: false,
-      message: 'El acceso de administrador está bloqueado.'
-    };
-  }
-
   const users = ensureLocalUsers();
   const found = users.find(
     (u) => u.usuario.toLowerCase() === cleanId.toLowerCase() && u.password === password
   );
 
-  if (!found || found.rol === 'admin') {
+  if (!found) {
     return {
       ok: false,
       message: 'Usuario o contraseña incorrectos.'
@@ -43,7 +40,7 @@ export async function loginUser(identifier, password) {
     id: found.id,
     nombre: found.nombre,
     usuario: found.usuario,
-    rol: 'docente',
+    rol: found.rol,
     mode: 'local'
   };
   sessionStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(sessionUser));
@@ -58,12 +55,7 @@ export async function logoutUser() {
 export function getCurrentSession() {
   try {
     localStorage.removeItem(STORAGE_KEYS.SESSION);
-    const session = JSON.parse(sessionStorage.getItem(STORAGE_KEYS.SESSION) || 'null');
-    if (session && session.rol === 'admin') {
-      sessionStorage.removeItem(STORAGE_KEYS.SESSION);
-      return null;
-    }
-    return session;
+    return JSON.parse(sessionStorage.getItem(STORAGE_KEYS.SESSION) || 'null');
   } catch {
     return null;
   }
@@ -73,11 +65,8 @@ export async function listUsers() {
   return ensureLocalUsers();
 }
 
-export async function createUser({ nombre, usuario, password }) {
+export async function createUser({ nombre, usuario, password, rol }) {
   const users = ensureLocalUsers();
-  if (usuario.toLowerCase() === 'admin') {
-    return { ok: false, message: 'El usuario admin está bloqueado.' };
-  }
   if (users.some((u) => u.usuario.toLowerCase() === usuario.toLowerCase())) {
     return { ok: false, message: 'Ese usuario ya existe.' };
   }
@@ -86,7 +75,7 @@ export async function createUser({ nombre, usuario, password }) {
     nombre,
     usuario,
     password,
-    rol: 'docente'
+    rol: rol === 'admin' ? 'admin' : 'docente'
   });
   localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
   return { ok: true };
