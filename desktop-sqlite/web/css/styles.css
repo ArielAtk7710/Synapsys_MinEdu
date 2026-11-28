@@ -1026,14 +1026,17 @@ select:focus {
 /* Encabezados coloreados de la planilla web (Modo Claro y Oscuro) */
 .grades-table th.th-colored {
   border-bottom: 2px solid var(--border);
+  font-size: 0.56rem;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
-.grades-table th.th-num { background: #e2e8f0; color: #0f172a; text-align: center; width: 28px; padding: 6px 3px; }
+.grades-table th.th-num { background: #e2e8f0; color: #0f172a; text-align: center; width: 24px; padding: 5px 2px; }
 .grades-table th.th-rude { background: #e0f2fe; color: #0c4a6e; }
-.grades-table th.th-student { background: #dbeafe; color: #1e3a8a; min-width: 140px; max-width: 175px; }
+.grades-table th.th-student { background: #dbeafe; color: #1e3a8a; min-width: 120px; max-width: 155px; padding: 5px 6px; }
 .grades-table th.th-course { background: #ede9fe; color: #4c1d95; }
-.grades-table th.th-siged { background: #e0f2fe; color: #0c4a6e; text-align: center; width: 76px; font-size: 0.68rem; white-space: normal; line-height: 1.1; }
-.grades-table th.th-actions { background: #f1f5f9; color: #334155; text-align: center; width: 96px; font-size: 0.68rem; }
+.grades-table th.th-siged { background: #e0f2fe; color: #0c4a6e; text-align: center; width: 66px; white-space: normal; padding: 5px 3px; }
+.grades-table th.th-actions { background: #f1f5f9; color: #334155; text-align: center; width: 88px; padding: 5px 3px; }
 
 .grades-table th.th-area-0 { background: #dcfce7; color: #14532d; }
 .grades-table th.th-area-1 { background: #fef3c7; color: #78350f; }

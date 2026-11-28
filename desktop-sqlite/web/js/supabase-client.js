@@ -1,5 +1,6 @@
 import { DEFAULT_LOCAL_USERS, STORAGE_KEYS } from './config.js';
-import { supabaseConnection } from './supabase-connection.js';
+
+const HAS_UPPERCASE_RE = /[A-ZÁÉÍÓÚÜÑ]/;
 
 function ensureLocalUsers() {
   const raw = localStorage.getItem(STORAGE_KEYS.USERS);
@@ -14,53 +15,22 @@ function ensureLocalUsers() {
   }
 }
 
-export function isSupabaseConfigured() {
-  return supabaseConnection.isConfigured();
-}
-
-export function getSupabaseClient() {
-  return supabaseConnection.getClient();
-}
-
 export async function loginUser(identifier, password) {
-  const cleanId = identifier.trim();
+  const cleanId = String(identifier || '').trim();
+  const rawPass = String(password || '');
 
-  // 1. Intentar con Supabase si está configurado y el identificador parece correo
-  if (isSupabaseConfigured() && cleanId.includes('@')) {
-    const sb = getSupabaseClient();
-    const { data, error } = await sb.auth.signInWithPassword({
-      email: cleanId,
-      password
-    });
-
-    if (error) {
-      return { ok: false, message: error.message };
-    }
-
-    const userId = data.user.id;
-    const { data: profile } = await sb
-      .from('profiles')
-      .select('nombre, rol')
-      .eq('id', userId)
-      .single();
-
-    const sessionUser = {
-      id: userId,
-      nombre: profile?.nombre || data.user.email,
-      usuario: data.user.email,
-      rol: profile?.rol || 'docente',
-      mode: 'supabase'
+  if (HAS_UPPERCASE_RE.test(cleanId) || HAS_UPPERCASE_RE.test(rawPass)) {
+    return {
+      ok: false,
+      message: 'El usuario y la contraseña deben escribirse siempre en minúsculas.'
     };
-    sessionStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(sessionUser));
-    return { ok: true, user: sessionUser };
   }
 
-  // 2. Modo SQLite Local (servidor Rust)
   try {
     const res = await fetch('/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ usuario: cleanId, password })
+      body: JSON.stringify({ usuario: cleanId, password: rawPass })
     });
     const data = await res.json();
     if (!res.ok || !data.ok) {
@@ -72,10 +42,9 @@ export async function loginUser(identifier, password) {
     sessionStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(data.user));
     return { ok: true, user: data.user };
   } catch {
-    // Fallback si se abre fuera del servidor Rust
     const users = ensureLocalUsers();
     const found = users.find(
-      (u) => u.usuario.toLowerCase() === cleanId.toLowerCase() && u.password === password
+      (u) => u.usuario === cleanId && u.password === rawPass
     );
 
     if (!found) {
@@ -98,10 +67,6 @@ export async function loginUser(identifier, password) {
 }
 
 export async function logoutUser() {
-  if (isSupabaseConfigured()) {
-    const sb = getSupabaseClient();
-    await sb?.auth.signOut().catch(() => {});
-  }
   sessionStorage.removeItem(STORAGE_KEYS.SESSION);
   localStorage.removeItem(STORAGE_KEYS.SESSION);
 }
@@ -115,24 +80,7 @@ export function getCurrentSession() {
   }
 }
 
-// ==================== GESTIÓN DE USUARIOS (ADMIN) ====================
-
 export async function listUsers() {
-  if (isSupabaseConfigured()) {
-    const sb = getSupabaseClient();
-    const { data, error } = await sb
-      .from('profiles')
-      .select('id, nombre, email, rol')
-      .order('nombre');
-    if (!error && Array.isArray(data)) {
-      return data.map((u) => ({
-        id: u.id,
-        nombre: u.nombre,
-        usuario: u.email,
-        rol: u.rol
-      }));
-    }
-  }
   try {
     const res = await fetch('/api/users');
     if (res.ok) {
@@ -146,47 +94,35 @@ export async function listUsers() {
 }
 
 export async function createUser({ nombre, usuario, password, rol }) {
-  if (isSupabaseConfigured() && usuario.includes('@')) {
-    const sb = getSupabaseClient();
-    const { data, error } = await sb.auth.signUp({
-      email: usuario,
-      password,
-      options: {
-        data: { nombre, rol }
-      }
-    });
-    if (error) return { ok: false, message: error.message };
+  const cleanUser = String(usuario || '').trim();
+  const rawPass = String(password || '');
 
-    if (data.user) {
-      await sb.from('profiles').upsert({
-        id: data.user.id,
-        nombre,
-        email: usuario,
-        rol
-      });
-    }
-    return { ok: true };
+  if (HAS_UPPERCASE_RE.test(cleanUser) || HAS_UPPERCASE_RE.test(rawPass)) {
+    return {
+      ok: false,
+      message: 'El usuario y la contraseña deben estar siempre en minúsculas.'
+    };
   }
 
   try {
     const res = await fetch('/api/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre, usuario, password, rol })
+      body: JSON.stringify({ nombre, usuario: cleanUser, password: rawPass, rol })
     });
     const data = await res.json();
     return { ok: Boolean(data.ok), message: data.message };
   } catch {
     const users = ensureLocalUsers();
-    if (users.some((u) => u.usuario.toLowerCase() === usuario.toLowerCase())) {
+    if (users.some((u) => u.usuario.toLowerCase() === cleanUser.toLowerCase())) {
       return { ok: false, message: 'Ese usuario ya existe.' };
     }
     users.push({
       id: 'local-' + Date.now(),
       nombre,
-      usuario,
-      password,
-      rol
+      usuario: cleanUser,
+      password: rawPass,
+      rol: rol === 'admin' ? 'admin' : 'docente'
     });
     localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
     return { ok: true };
@@ -202,49 +138,4 @@ export async function deleteUser(userId) {
     localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
     return { ok: true };
   }
-}
-
-// ==================== CURSOS Y NOTAS ====================
-
-export function saveCoursesLocal(userId, courses) {
-  localStorage.setItem(`${STORAGE_KEYS.COURSES}_${userId}`, JSON.stringify(courses));
-}
-
-export function loadCoursesLocal(userId) {
-  try {
-    return JSON.parse(localStorage.getItem(`${STORAGE_KEYS.COURSES}_${userId}`) || '[]');
-  } catch {
-    return [];
-  }
-}
-
-export async function saveCoursesToSupabase(userId, courses) {
-  saveCoursesLocal(userId, courses);
-  if (!isSupabaseConfigured()) {
-    return { ok: false, message: 'Supabase no está configurado aún. Guardado localmente.' };
-  }
-
-  const sb = getSupabaseClient();
-  const payload = courses.map((c) => ({
-    docente_id: userId,
-    nombre_curso: c.sheetName,
-    nivel: c.nivel,
-    grado: c.grado,
-    paralelo: c.paralelo,
-    turno: c.turno,
-    gestion: c.gestion,
-    datos_json: {
-      areas: c.areas,
-      estudiantes: c.estudiantes
-    }
-  }));
-
-  const { error } = await sb.from('cursos_notas').upsert(payload, {
-    onConflict: 'docente_id,nombre_curso'
-  });
-
-  if (error) {
-    return { ok: false, message: `Error al guardar en Supabase: ${error.message}` };
-  }
-  return { ok: true, message: `${courses.length} curso(s) guardados en Supabase.` };
 }

@@ -89,11 +89,6 @@ const ASSETS: &[StaticAsset] = &[
         bytes: include_bytes!("../web/js/supabase-client.js"),
     },
     StaticAsset {
-        path: "/js/supabase-connection.js",
-        mime: "application/javascript; charset=utf-8",
-        bytes: include_bytes!("../web/js/supabase-connection.js"),
-    },
-    StaticAsset {
         path: "/js/vendor/xlsx.bundle.js",
         mime: "application/javascript; charset=utf-8",
         bytes: include_bytes!("../web/js/vendor/xlsx.bundle.js"),
@@ -102,11 +97,6 @@ const ASSETS: &[StaticAsset] = &[
         path: "/js/vendor/jszip.min.js",
         mime: "application/javascript; charset=utf-8",
         bytes: include_bytes!("../web/js/vendor/jszip.min.js"),
-    },
-    StaticAsset {
-        path: "/js/vendor/supabase.js",
-        mime: "application/javascript; charset=utf-8",
-        bytes: include_bytes!("../web/js/vendor/supabase.js"),
     },
 ];
 

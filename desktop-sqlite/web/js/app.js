@@ -2,11 +2,9 @@ import {
   createUser,
   deleteUser,
   getCurrentSession,
-  isSupabaseConfigured,
   listUsers,
   loginUser,
-  logoutUser,
-  saveCoursesToSupabase
+  logoutUser
 } from './supabase-client.js';
 import {
   exportCoursesBackupCsv,
@@ -114,25 +112,14 @@ function formatLastSaved(isoDate) {
 }
 
 function updateDbStatusUI(lastSavedIso = null) {
-  const configured = isSupabaseConfigured();
   const dbBadge = $('db-status-badge');
-
-  if (configured) {
-    if (dbBadge) {
-      dbBadge.className = 'badge badge-success';
-      dbBadge.textContent = 'BD: Supabase';
-    }
-    $('btn-save-cloud')?.classList.remove('hidden');
-  } else {
-    if (dbBadge) {
-      const dateStr = formatLastSaved(lastSavedIso || (state.user ? getLastSavedTimestamp(state.user.id) : null));
-      dbBadge.className = 'badge badge-neutral';
-      dbBadge.textContent = dateStr ? `Guardado: Local · ${dateStr}` : 'Guardado: Local';
-      dbBadge.title = dateStr
-        ? `Último guardado local (con respaldo JSON automático): ${dateStr}`
-        : 'Los cursos y notas se guardan de forma local en tu navegador';
-    }
-  }
+  if (!dbBadge) return;
+  const dateStr = formatLastSaved(lastSavedIso || (state.user ? getLastSavedTimestamp(state.user.id) : null));
+  dbBadge.className = 'badge badge-success';
+  dbBadge.textContent = dateStr ? `BD: SQLite · ${dateStr}` : 'BD: SQLite';
+  dbBadge.title = dateStr
+    ? `Último guardado en SQLite local: ${dateStr}`
+    : 'Los cursos y notas se guardan en la base de datos SQLite local';
 }
 
 async function persistCoursesLocal() {
@@ -679,23 +666,11 @@ function bindEvents() {
     });
   });
 
-  // Guardar manualmente (Local + Supabase si está configurado)
+  // Guardar manualmente (SQLite Local)
   $('btn-manual-save')?.addEventListener('click', async () => {
     if (!state.user) return;
     await persistCoursesLocal();
-    if (isSupabaseConfigured() && state.courses.length) {
-      const res = await saveCoursesToSupabase(state.user.id, state.courses);
-      setFeedback(res.message, res.ok ? 'success' : 'warning');
-      return;
-    }
-    setFeedback('Cambios guardados localmente.', 'success');
-  });
-
-  // Guardar en Supabase
-  $('btn-save-cloud').addEventListener('click', async () => {
-    if (!state.courses.length) return;
-    const res = await saveCoursesToSupabase(state.user.id, state.courses);
-    setFeedback(res.message, res.ok ? 'success' : 'warning');
+    setFeedback('Cambios guardados en SQLite local.', 'success');
   });
 
   // Auto-mayúsculas en inputs de texto académicos (cursos, estudiantes y metadatos)
