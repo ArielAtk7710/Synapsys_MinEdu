@@ -46,7 +46,9 @@ Luego abre `http://127.0.0.1:5173` en Chrome.
 3. Abre el portal **SIGED** (`https://academico.sie.gob.bo/`) en otra ventana o usa el botón **Modo Ventana** para dividir la pantalla (SIGED a la izquierda y SynapSys a la derecha).
 4. En SIGED, ingresa al curso y abre el modal **Calificaciones del Estudiante** del alumno que deseas llenar.
 5. En SynapSys, verifica que esté marcado el trimestre que quieres enviar (1T, 2T o 3T) y presiona **Enviar a SIGED** en la fila del estudiante.
-6. El plugin validará el nombre del estudiante, llenará las notas en los campos editables de SIGED y te mostrará un aviso de confirmación. Revisa los valores y presiona **Guardar Cambios** en SIGED.
+6. El plugin validará **únicamente el nombre completo del estudiante** en SIGED (sin exigir ni validar Código RUDE), llenará las notas en los campos editables y te mostrará un aviso de confirmación. Revisa los valores y presiona **Guardar Cambios** en SIGED.
+
+> **Nota de validación:** El plugin compara únicamente el **nombre completo del estudiante** entre tu planilla de SynapSys y el modal abierto en SIGED (ignorando mayúsculas, tildes y comas). Si el nombre no coincide, no copiará ninguna nota para evitar errores.
 
 ## Licencia y Libre Uso
 
